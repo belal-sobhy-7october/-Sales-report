@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقرير فواتير المبيعات بالفترة</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --light-bg: #ecf0f1;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .report-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin: 20px auto;
+            max-width: 1200px;
+        }
+
+        .report-header {
+            border-bottom: 3px solid var(--primary-color);
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+        }
+
+        .report-header h1 {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .report-header .date-info {
+            color: #95a5a6;
+            font-size: 14px;
+        }
+
+        .filter-section {
+            background: var(--light-bg);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #bdc3c7;
+        }
+
+        .filter-section h5 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+
+        .form-control, .btn {
+            border-radius: 6px;
+            border: 1px solid #bdc3c7;
+        }
+
+        .form-control:focus {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+        }
+
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+            font-weight: 600;
+            padding: 10px 25px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+            border-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-outline-secondary {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-outline-secondary:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .alert {
+            border-radius: 8px;
+            border: none;
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .table-responsive {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        table {
+            margin-bottom: 0;
+        }
+
+        thead {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #34495e 100%);
+            color: white;
+        }
+
+        thead th {
+            border: none;
+            padding: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        tbody td {
+            padding: 12px 15px;
+            border-color: #ecf0f1;
+            vertical-align: middle;
+        }
+
+        tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9fa;
+            transform: scale(1.01);
+        }
+
+        tbody tr:hover td {
+            color: var(--secondary-color);
+        }
+
+        .invoice-link {
+            color: var(--secondary-color);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .invoice-link:hover {
+            color: #2980b9;
+            text-decoration: underline;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-state i {
+            font-size: 64px;
+            color: #bdc3c7;
+            margin-bottom: 15px;
+        }
+
+        .empty-state h4 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            color: #95a5a6;
+            margin-bottom: 20px;
+        }
+
+        .totals-row {
+            background: linear-gradient(135deg, var(--light-bg) 0%, #d5dbdb 100%);
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--primary-color);
+        }
+
+        .totals-row td {
+            padding: 15px;
+            border: none;
+            border-top: 2px solid var(--primary-color);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn-print {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+            color: white;
+        }
+
+        .btn-print:hover {
+            background-color: #229954;
+            border-color: #229954;
+        }
+
+        .btn-export {
+            background-color: var(--warning-color);
+            border-color: var(--warning-color);
+            color: white;
+        }
+
+        .btn-export:hover {
+            background-color: #d68910;
+            border-color: #d68910;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            .report-container {
+                box-shadow: none;
+                padding: 0;
+            }
+            .filter-section, .action-buttons {
+                display: none;
+            }
+        }
+
+        .stats-card {
+            background: linear-gradient(135deg, var(--secondary-color) 0%, #5dade2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .stats-card .value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stats-card .label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <%- include('partials/navbar') %>
+
+    <div class="report-container">
+        <!-- Report Header -->
+        <div class="report-header">
+            <h1><i class="bi bi-file-earmark-text"></i> تقرير فواتير المبيعات</h1>
+            <div class="date-info">
+                <i class="bi bi-calendar3"></i> التقرير الحالي: <%= currentDate %>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <div class="filter-section">
+            <h5><i class="bi bi-funnel"></i> تصفية التقرير</h5>
+            <form action="/reports/sales-period" method="GET">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="fromDate">من التاريخ:</label>
+                        <input type="date" class="form-control" id="fromDate" name="from" value="<%= filters.from %>" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="toDate">إلى التاريخ:</label>
+                        <input type="date" class="form-control" id="toDate" name="to" value="<%= filters.to %>" required>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-search"></i> عرض التقرير
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Error/Warning Message -->
+        <% if (message) { %>
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                <i class="bi bi-info-circle"></i> <%= message %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <!-- Results Section -->
+        <% if (invoices.length > 0) { %>
+            <!-- Stats Cards -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="stats-card">
+                        <div class="value"><%= invoices.length %></div>
+                        <div class="label">عدد الفواتير</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stats-card" style="background: linear-gradient(135deg, var(--success-color) 0%, #52be80 100%);">
+                        <div class="value"><%= totalValue.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></div>
+                        <div class="label">إجمالي القيمة</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stats-card" style="background: linear-gradient(135deg, #9b59b6 0%, #af7ac5 100%);">
+                        <div class="value"><%= (totalValue / invoices.length).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></div>
+                        <div class="label">متوسط القيمة</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stats-card" style="background: linear-gradient(135deg, var(--warning-color) 0%, #f8b739 100%);">
+                        <div class="value"><%= invoices[0].total_value.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></div>
+                        <div class="label">أكبر قيمة</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th><i class="bi bi-hash"></i> رقم الفاتورة</th>
+                            <th><i class="bi bi-calendar"></i> التاريخ</th>
+                            <th><i class="bi bi-person"></i> اسم العميل</th>
+                            <th><i class="bi bi-cash-coin"></i> القيمة الإجمالية</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% invoices.forEach(inv => { %>
+                            <tr>
+                                <td>
+                                    <a href="/reports/invoice/<%= inv.invoice_num %>" class="invoice-link">
+                                        <%= inv.invoice_num %>
+                                    </a>
+                                </td>
+                                <td><%= new Date(inv.date).toLocaleDateString('ar-EG') %></td>
+                                <td><%= inv.customer_name %></td>
+                                <td><strong><%= parseFloat(inv.total_value).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></strong></td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                    <tfoot>
+                        <tr class="totals-row">
+                            <td colspan="3" style="text-align: left;"><i class="bi bi-check2"></i> الإجمـالي</td>
+                            <td><%= totalValue.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button class="btn btn-print" onclick="window.print()">
+                    <i class="bi bi-printer"></i>
+                </button>
+                <button class="btn btn-export" onclick="exportToCSV()">
+                    <i class="bi bi-download"></i>
+                </button>
+            </div>
+
+        <% } else if (filters.from && filters.to) { %>
+            <!-- Empty State -->
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                <h4>لا توجد بيانات</h4>
+                <p>لم يتم العثور على فواتير للفترة المختارة من <%= filters.from %> إلى <%= filters.to %></p>
+                <a href="/reports/sales-period" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-counterclockwise"></i> إعادة محاولة
+                </a>
+            </div>
+        <% } %>
+    </div>
+
+    <!-- Footer -->
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function exportToCSV() {
+            let csv = '\uFEFF'; // UTF-8 BOM
+            const headers = ['رقم الفاتورة', 'التاريخ', 'اسم العميل', 'القيمة الإجمالية'];
+            csv += headers.join(',') + '\n';
+
+            document.querySelectorAll('table tbody tr').forEach(row => {
+                const cells = row.querySelectorAll('td');
+                const rowData = [
+                    cells[0].textContent.trim(),
+                    cells[1].textContent.trim(),
+                    cells[2].textContent.trim(),
+                    cells[3].textContent.trim()
+                ];
+                csv += rowData.map(cell => `"${cell}"`).join(',') + '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `تقرير_الفواتير_${new Date().toLocaleDateString('ar-EG')}.csv`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

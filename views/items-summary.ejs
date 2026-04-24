@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقرير إجماليات الأصناف</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --light-bg: #ecf0f1;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .report-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin: 20px auto;
+            max-width: 1200px;
+        }
+
+        .report-header {
+            border-bottom: 3px solid var(--primary-color);
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+        }
+
+        .report-header h1 {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .report-header .date-info {
+            color: #95a5a6;
+            font-size: 14px;
+        }
+
+        .table-responsive {
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        table {
+            margin-bottom: 0;
+        }
+
+        thead {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #34495e 100%);
+            color: white;
+        }
+
+        thead th {
+            border: none;
+            padding: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        tbody td {
+            padding: 12px 15px;
+            border-color: #ecf0f1;
+            vertical-align: middle;
+        }
+
+        tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9fa;
+            transform: scale(1.01);
+        }
+
+        tbody tr:hover td {
+            color: var(--secondary-color);
+        }
+
+        .totals-row {
+            background: linear-gradient(135deg, var(--light-bg) 0%, #d5dbdb 100%);
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--primary-color);
+        }
+
+        .totals-row td {
+            padding: 15px;
+            border: none;
+            border-top: 2px solid var(--primary-color);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, var(--secondary-color) 0%, #5dade2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+        }
+
+        .stat-box .value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-box .label {
+            font-size: 13px;
+            opacity: 0.95;
+        }
+
+        .stat-box.success {
+            background: linear-gradient(135deg, var(--success-color) 0%, #52be80 100%);
+        }
+
+        .stat-box.warning {
+            background: linear-gradient(135deg, var(--warning-color) 0%, #f8b739 100%);
+        }
+
+        .stat-box.danger {
+            background: linear-gradient(135deg, var(--danger-color) 0%, #ec7063 100%);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .btn {
+            border-radius: 6px;
+            font-weight: 600;
+            padding: 10px 25px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+            border-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-print {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+            color: white;
+        }
+
+        .btn-print:hover {
+            background-color: #229954;
+            border-color: #229954;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.4);
+        }
+
+        .btn-export {
+            background-color: var(--warning-color);
+            border-color: var(--warning-color);
+            color: white;
+        }
+
+        .btn-export:hover {
+            background-color: #d68910;
+            border-color: #d68910;
+            transform: translateY(-2px);
+        }
+
+        .btn-outline-secondary {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-outline-secondary:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: var(--secondary-color);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .back-link:hover {
+            color: #2980b9;
+            text-decoration: underline;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-state i {
+            font-size: 64px;
+            color: #bdc3c7;
+            margin-bottom: 15px;
+        }
+
+        .empty-state h4 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            .report-container {
+                box-shadow: none;
+                padding: 0;
+            }
+            .action-buttons, .back-link {
+                display: none;
+            }
+        }
+
+        .item-code {
+            background-color: #ecf0f1;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            .report-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <%- include('partials/navbar') %>
+
+    <div class="report-container">
+        <!-- Report Header -->
+        <div class="report-header">
+            <h1><i class="bi bi-graph-up"></i> تقرير إجماليات الأصناف</h1>
+            <div class="date-info">
+                <i class="bi bi-calendar3"></i> التقرير الحالي: <%= currentDate %>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="value"><%= items.length %></div>
+                <div class="label">عدد الأصناف المباعة</div>
+            </div>
+            <div class="stat-box success">
+                <div class="value"><%= totalQty.toLocaleString('ar-EG') %></div>
+                <div class="label">إجمالي الكميات</div>
+            </div>
+            <div class="stat-box warning">
+                <div class="value"><%= totalValue.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></div>
+                <div class="label">إجمالي القيمة</div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <% if (items.length > 0) { %>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th><i class="bi bi-hash"></i> كود الصنف</th>
+                            <th><i class="bi bi-box"></i> اسم الصنف</th>
+                            <th><i class="bi bi-cart"></i> إجمالي الكمية</th>
+                            <th><i class="bi bi-cash-coin"></i> إجمالي القيمة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% items.forEach(item => { %>
+                            <tr>
+                                <td><span class="item-code"><%= item.item_code %></span></td>
+                                <td><strong><%= item.item_name %></strong></td>
+                                <td><%= parseInt(item.total_qty).toLocaleString('ar-EG') %></td>
+                                <td><strong><%= parseFloat(item.total_value).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></strong></td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                    <tfoot>
+                        <tr class="totals-row">
+                            <td colspan="2" style="text-align: left;"><i class="bi bi-check2"></i> الإجمـالي</td>
+                            <td><%= totalQty.toLocaleString('ar-EG') %></td>
+                            <td><%= totalValue.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button class="btn btn-print" onclick="window.print()">
+                    <i class="bi bi-printer"></i>
+                </button>
+                <button class="btn btn-export" onclick="exportToCSV()">
+                    <i class="bi bi-download"></i>
+                </button>
+                <a href="/reports/sales-period" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-counterclockwise"></i> العودة
+                </a>
+            </div>
+
+        <% } else { %>
+            <!-- Empty State -->
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                <h4>لا توجد بيانات</h4>
+                <p>لم يتم العثور على أي أصناف مباعة</p>
+            </div>
+        <% } %>
+    </div>
+
+    <!-- Footer -->
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function exportToCSV() {
+            let csv = '\uFEFF'; // UTF-8 BOM
+            const headers = ['كود الصنف', 'اسم الصنف', 'إجمالي الكمية', 'إجمالي القيمة'];
+            csv += headers.join(',') + '\n';
+
+            document.querySelectorAll('table tbody tr').forEach(row => {
+                const cells = row.querySelectorAll('td');
+                const rowData = [
+                    cells[0].textContent.trim(),
+                    cells[1].textContent.trim(),
+                    cells[2].textContent.trim(),
+                    cells[3].textContent.trim()
+                ];
+                csv += rowData.map(cell => `"${cell}"`).join(',') + '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `تقرير_إجماليات_الأصناف_${new Date().toLocaleDateString('ar-EG')}.csv`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

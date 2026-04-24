@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تفاصيل الفاتورة - <%= invoice.invoice_num %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --light-bg: #ecf0f1;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .invoice-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            margin: 20px auto;
+            max-width: 900px;
+        }
+
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .company-info h2 {
+            color: var(--primary-color);
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .company-info p {
+            color: #95a5a6;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+
+        .invoice-number {
+            text-align: left;
+        }
+
+        .invoice-number .label {
+            color: #95a5a6;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .invoice-number .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--secondary-color);
+        }
+
+        .info-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--light-bg);
+            border-radius: 8px;
+        }
+
+        .info-block h6 {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 8px;
+        }
+
+        .info-block p {
+            margin-bottom: 8px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .info-label {
+            color: #95a5a6;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .info-value {
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        .table-responsive {
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        table {
+            margin-bottom: 0;
+        }
+
+        thead {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #34495e 100%);
+            color: white;
+        }
+
+        thead th {
+            border: none;
+            padding: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        tbody td {
+            padding: 12px 15px;
+            border-color: #ecf0f1;
+            vertical-align: middle;
+        }
+
+        tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .item-code {
+            background-color: #ecf0f1;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .totals-section {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 30px;
+            margin-top: 20px;
+        }
+
+        .totals-box {
+            width: 350px;
+            background: linear-gradient(135deg, var(--light-bg) 0%, #d5dbdb 100%);
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #bdc3c7;
+            font-size: 14px;
+        }
+
+        .total-row.grand-total {
+            border: none;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 2px solid var(--primary-color);
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--success-color);
+        }
+
+        .total-label {
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        .total-value {
+            color: var(--primary-color);
+            font-weight: 700;
+        }
+
+        .grand-total .total-value {
+            color: var(--success-color);
+            font-size: 20px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ecf0f1;
+        }
+
+        .btn {
+            border-radius: 6px;
+            font-weight: 600;
+            padding: 10px 25px;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+            border-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+            color: white;
+        }
+
+        .btn-print {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+            color: white;
+            border: none;
+        }
+
+        .btn-print:hover {
+            background-color: #229954;
+            border-color: #229954;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.4);
+            color: white;
+        }
+
+        .btn-outline-secondary {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+            background: white;
+        }
+
+        .btn-outline-secondary:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+            color: white;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 30px;
+            background: #fef9e7;
+            border: 1px solid #f8d7da;
+            border-radius: 8px;
+            color: var(--primary-color);
+            margin: 20px 0;
+        }
+
+        .print-date {
+            color: #95a5a6;
+            font-size: 12px;
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            .invoice-container {
+                box-shadow: none;
+                padding: 0;
+            }
+            .action-buttons, .print-date {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .invoice-header {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+
+            .invoice-number {
+                text-align: center;
+            }
+
+            .info-section {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .totals-box {
+                width: 100%;
+            }
+
+            .invoice-container {
+                padding: 20px;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <%- include('partials/navbar') %>
+
+    <div class="invoice-container">
+        <!-- Invoice Header -->
+        <div class="invoice-header">
+            <div class="company-info">
+                <h2><i class="bi bi-building"></i> شركة الفواتير</h2>
+                <p>جودة عالية وخدمة ممتازة</p>
+            </div>
+            <div class="invoice-number">
+                <div class="label">رقم الفاتورة</div>
+                <div class="value"><%= invoice.invoice_num %></div>
+            </div>
+        </div>
+
+        <!-- Invoice Info -->
+        <div class="info-section">
+            <div class="info-block">
+                <h6><i class="bi bi-calendar"></i> بيانات الفاتورة</h6>
+                <p>
+                    <span class="info-label">التاريخ:</span><br>
+                    <span class="info-value"><%= new Date(invoice.date).toLocaleDateString('ar-EG') %></span>
+                </p>
+            </div>
+            <div class="info-block">
+                <h6><i class="bi bi-person"></i> بيانات العميل</h6>
+                <p>
+                    <span class="info-label">الاسم:</span><br>
+                    <span class="info-value"><%= invoice.customer_name %></span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <% if (items.length > 0) { %>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%"><i class="bi bi-hash"></i> كود الصنف</th>
+                            <th style="width: 35%"><i class="bi bi-box"></i> اسم الصنف</th>
+                            <th style="width: 15%; text-align: center;"><i class="bi bi-cart"></i> الكمية</th>
+                            <th style="width: 17%; text-align: center;"><i class="bi bi-cash-coin"></i> السعر</th>
+                            <th style="width: 18%; text-align: center;"><i class="bi bi-calculator"></i> الإجمالي</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% items.forEach((item, index) => { %>
+                            <tr>
+                                <td><span class="item-code"><%= item.item_code %></span></td>
+                                <td><strong><%= item.item_name %></strong></td>
+                                <td style="text-align: center;"><%= parseInt(item.quantity) %></td>
+                                <td style="text-align: center;"><%= parseFloat(item.unit_price).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></td>
+                                <td style="text-align: center;"><strong><%= parseFloat(item.total_price).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></strong></td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Totals Section -->
+            <div class="totals-section">
+                <div class="totals-box">
+                    <div class="total-row">
+                        <span class="total-label">إجمالي القيمة:</span>
+                        <span class="total-value"><%= grandTotal.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></span>
+                    </div>
+                    <div class="total-row grand-total">
+                        <span class="total-label">المجموع النهائي:</span>
+                        <span class="total-value"><%= grandTotal.toLocaleString('en-EG', {maximumFractionDigits: 2}) %></span>
+                    </div>
+                </div>
+            </div>
+
+        <% } else { %>
+            <div class="empty-message">
+                <i class="bi bi-info-circle" style="font-size: 24px;"></i>
+                <p>لا توجد بنود في هذه الفاتورة</p>
+            </div>
+        <% } %>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="btn btn-print" onclick="window.print()">
+                <i class="bi bi-printer"></i>
+            </button>
+            <a href="/reports/sales-period" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-counterclockwise"></i> العودة للفواتير
+            </a>
+        </div>
+
+        <!-- Print Date -->
+        <div class="print-date">
+            <%= printDate %>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

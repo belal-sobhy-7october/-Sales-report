@@ -1,0 +1,73 @@
+<footer
+  style="
+    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    color: white;
+    padding: 40px 0;
+    margin-top: 60px;
+    text-align: center;
+  "
+>
+  <div class="container-fluid px-4">
+    <div class="row align-items-center">
+      <div class="col-md-6 mb-3 mb-md-0">
+        <h6 style="font-weight: 700; margin-bottom: 10px">الروابط السريعة</h6>
+        <div style="font-size: 13px">
+          <a
+            href="/reports/sales-period"
+            style="
+              color: rgba(255, 255, 255, 0.7);
+              text-decoration: none;
+              margin: 0 12px;
+            "
+            >الفواتير</a
+          >
+          <a
+            href="/reports/items-summary"
+            style="
+              color: rgba(255, 255, 255, 0.7);
+              text-decoration: none;
+              margin: 0 12px;
+            "
+            >الأصناف</a
+          >
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <p style="font-size: 13px; margin: 0">
+          <span
+            style="
+              display: inline-block;
+              width: 8px;
+              height: 8px;
+              background: #27ae60;
+              border-radius: 50%;
+              margin-left: 5px;
+            "
+          ></span>
+          النظام يعمل بكفاءة
+        </p>
+      </div>
+    </div>
+
+    <hr style="border-color: rgba(255, 255, 255, 0.2); margin: 30px 0" />
+
+    <div style="font-size: 12px; opacity: 0.7">
+      <p style="margin: 0">
+        &copy; <span id="year"></span> نظام التقارير
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  footer a:hover {
+    color: #3498db !important;
+    text-decoration: underline;
+    transition: all 0.2s ease;
+  }
+</style>
+
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+</script>
