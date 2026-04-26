@@ -38,6 +38,15 @@
             padding-bottom: 15px;
         }
 
+        .back-home-link {
+            transition: transform 0.2s ease, color 0.2s ease;
+            display: inline-block;
+            color: var(--secondary-color);
+        }
+        .back-home-link:hover {
+            transform: scale(1.15);
+        }
+
         .report-header h1 {
             color: var(--primary-color);
             font-weight: 700;
@@ -271,9 +280,23 @@
     <%- include('partials/navbar') %>
 
     <div class="report-container">
+        <!-- Breadcrumbs -->
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/" class="text-decoration-none"><i class="bi bi-house-door"></i> الرئيسية</a></li>
+                <li class="breadcrumb-item active" aria-current="page">تقارير</li>
+                <li class="breadcrumb-item active" aria-current="page">إجماليات الأصناف</li>
+            </ol>
+        </nav>
+
         <!-- Report Header -->
         <div class="report-header">
-            <h1><i class="bi bi-graph-up"></i> تقرير إجماليات الأصناف</h1>
+            <h1 class="d-flex align-items-center">
+                <a href="/" class="back-home-link me-3" title="العودة للرئيسية">
+                    <i class="bi bi-house-door-fill"></i>
+                </a>
+                <i class="bi bi-graph-up me-2"></i> تقرير إجماليات الأصناف
+            </h1>
             <div class="date-info">
                 <i class="bi bi-calendar3"></i> التقرير الحالي: <%= currentDate %>
             </div>
@@ -313,7 +336,7 @@
                                 <td><span class="item-code"><%= item.item_code %></span></td>
                                 <td><strong><%= item.item_name %></strong></td>
                                 <td><%= parseInt(item.total_qty).toLocaleString('ar-EG') %></td>
-                                <td><strong><%= parseFloat(item.total_value).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></strong></td>
+                                <td><strong><%= parseFloat(item.total_amount).toLocaleString('en-EG', {maximumFractionDigits: 2}) %></strong></td>
                             </tr>
                         <% }) %>
                     </tbody>

@@ -1,4 +1,7 @@
 const db = require("../config/db");
+const invoiceService = require("../services/invoiceService");
+const { isTripleName } = require("../../validators");
+const ErrorHandler = require("../utils/errorHandler");
 
 /**
  * Invoices CRUD Controller
@@ -8,83 +11,159 @@ const db = require("../config/db");
 exports.getAllInvoices = async (req, res) => {
   try {
     const [invoices] = await db.execute(
-      "SELECT * FROM invoices ORDER BY date DESC, invoice_num DESC"
+      "SELECT id, invoice_number as invoice_num, invoice_date as date, customer_name, total_amount FROM invoices ORDER BY invoice_date DESC, invoice_number DESC",
     );
-    
+
     res.render("invoices/list", {
       invoices: invoices || [],
-      currentDate: new Date().toLocaleDateString("ar-EG")
+      success: req.query.success || null,
+      error: req.query.error || null,
     });
   } catch (err) {
-    console.error("Get invoices error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب قائمة الفواتير",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "invoices-get");
   }
 };
 
 // GET /invoices/add - Show add invoice form
-exports.showAddInvoiceForm = (req, res) => {
+exports.showAddInvoiceForm = async (req, res) => {
+  const nextNumber = await invoiceService.getNextInvoiceNumber();
+
+  // Get items for dropdown
+  const [items] = await db.execute(
+    "SELECT * FROM items ORDER BY item_code ASC",
+  );
+
   res.render("invoices/add", {
-    currentDate: new Date().toLocaleDateString("ar-EG"),
-    formData: {},
-    errors: []
+    formData: {
+      invoice_number: nextNumber,
+      invoice_date: new Date().toISOString().split("T")[0],
+    },
+    lastSuggestion: nextNumber,
+    errors: [],
+    items: items || [],
   });
 };
 
 // POST /invoices/add - Add new invoice
 exports.addInvoice = async (req, res) => {
   try {
-    const { invoice_num, date, customer_name } = req.body;
+    const { invoice_date, customer_name } = req.body;
+    // Extract items array from request body
+    let items = req.body.items;
+
+    console.log("Request body:", req.body);
+    console.log("Items extracted:", items);
+
+    // Handle case where items might be an object instead of array
+    if (items && !Array.isArray(items)) {
+      items = Object.values(items).filter((item) => item && item.item_id);
+    }
+
+    console.log("Items after processing:", items);
+
+    // Calculate total from items
+    let calculated_total = 0;
+    if (items && Array.isArray(items)) {
+      calculated_total = items.reduce((sum, item) => {
+        const quantity = parseFloat(item.quantity) || 0;
+        const unit_price = parseFloat(item.unit_price) || 0;
+        return sum + quantity * unit_price;
+      }, 0);
+    }
+
+    // توليد رقم الفاتورة تلقائياً لضمان عدم التكرار
+    const invoice_number = await invoiceService.getNextInvoiceNumber();
     const errors = [];
 
     // Validation
-    if (!invoice_num || invoice_num.trim() === "") {
-      errors.push("رقم الفاتورة مطلوب");
-    }
-    if (!date || date.trim() === "") {
+    if (!invoice_date || invoice_date.trim() === "") {
       errors.push("التاريخ مطلوب");
     }
     if (!customer_name || customer_name.trim() === "") {
       errors.push("اسم العميل مطلوب");
+    } else if (!isTripleName(customer_name)) {
+      errors.push(
+        "عفواً، يجب إدخال اسم العميل ثلاثياً على الأقل لضمان دقة البيانات",
+      );
     }
 
     if (errors.length > 0) {
+      const nextNumber = await invoiceService.getNextInvoiceNumber();
+      const [itemsList] = await db.execute(
+        "SELECT id, item_code, item_name, base_price FROM items ORDER BY item_name",
+      );
       return res.render("invoices/add", {
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        formData: { invoice_num, date, customer_name },
-        errors: errors
+        formData: {
+          invoice_number,
+          invoice_date,
+          customer_name,
+          calculated_total,
+        },
+        items: itemsList || [],
+        lastSuggestion: nextNumber,
+        errors: errors,
       });
     }
 
-    // Check if invoice number already exists
-    const [existing] = await db.execute(
-      "SELECT id FROM invoices WHERE invoice_num = ?",
-      [invoice_num.trim()]
-    );
+    // تنسيق التاريخ بصيغة YYYY-MM-DD
+    const formattedDate = new Date(invoice_date).toISOString().split("T")[0];
 
-    if (existing && existing.length > 0) {
-      errors.push("رقم الفاتورة موجود بالفعل");
-      return res.render("invoices/add", {
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        formData: { invoice_num, date, customer_name },
-        errors: errors
+    try {
+      // Create invoice header
+      const invoiceId = await invoiceService.createInvoice({
+        invoice_number: invoice_number,
+        invoice_date: formattedDate,
+        customer_name: customer_name.trim(),
+        total_amount: parseFloat(calculated_total),
       });
+
+      // Add invoice details
+      if (items && Array.isArray(items)) {
+        for (const item of items) {
+          if (item.item_id && item.quantity && item.unit_price) {
+            await db.execute(
+              "INSERT INTO invoice_details (invoice_id, item_id, quantity, unit_price) VALUES (?, ?, ?, ?)",
+              [invoiceId, item.item_id, item.quantity, item.unit_price],
+            );
+          }
+        }
+      }
+
+      return res.redirect("/invoices?success=تم إضافة الفاتورة بنجاح");
+    } catch (dbErr) {
+      if (dbErr.code === "ER_DUP_ENTRY") {
+        errors.push("خطأ: رقم الفاتورة هذا مكرر في النظام");
+        const nextNumber = await invoiceService.getNextInvoiceNumber();
+        const [itemsList] = await db.execute(
+          "SELECT id, item_code, item_name, base_price FROM items ORDER BY item_name",
+        );
+        return res.render("invoices/add", {
+          formData: {
+            invoice_number: nextNumber,
+            invoice_date,
+            customer_name,
+            total_amount: calculated_total,
+          },
+          items: itemsList || [],
+          lastSuggestion: nextNumber,
+          errors: errors,
+        });
+      }
+      throw dbErr; // Let global handler catch it
     }
-
-    // Insert invoice
-    await db.execute(
-      "INSERT INTO invoices (invoice_num, date, customer_name) VALUES (?, ?, ?)",
-      [invoice_num.trim(), date, customer_name.trim()]
-    );
-
-    res.redirect("/invoices?success=تم إضافة الفاتورة بنجاح");
   } catch (err) {
-    console.error("Add invoice error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في إضافة الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
+    ErrorHandler.logError(err, "invoice-add");
+    const [itemsList] = await db.execute(
+      "SELECT id, item_code, item_name, base_price FROM items ORDER BY item_name",
+    );
+    return res.render("invoices/add", {
+      formData: {
+        ...req.body,
+        invoice_number: await invoiceService.getNextInvoiceNumber(),
+      },
+      items: itemsList || [],
+      lastSuggestion: await invoiceService.getNextInvoiceNumber(),
+      errors: [ErrorHandler.getErrorMessage(err, "invoice-add")],
     });
   }
 };
@@ -95,28 +174,22 @@ exports.showEditInvoiceForm = async (req, res) => {
     const { num } = req.params;
 
     const [invoices] = await db.execute(
-      "SELECT * FROM invoices WHERE invoice_num = ?",
-      [num]
+      "SELECT * FROM invoices ORDER BY invoice_date DESC, invoice_number DESC",
     );
 
     if (!invoices || invoices.length === 0) {
       return res.status(404).render("error", {
         message: "الفاتورة غير موجودة",
-        error: {}
+        error: {},
       });
     }
 
     res.render("invoices/edit", {
       invoice: invoices[0],
-      currentDate: new Date().toLocaleDateString("ar-EG"),
-      errors: []
+      errors: [],
     });
   } catch (err) {
-    console.error("Show edit invoice error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب بيانات الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "invoice-edit-form");
   }
 };
 
@@ -137,36 +210,31 @@ exports.updateInvoice = async (req, res) => {
 
     if (errors.length > 0) {
       const [invoices] = await db.execute(
-        "SELECT * FROM invoices WHERE invoice_num = ?",
-        [num]
+        "SELECT * FROM invoices WHERE invoice_number = ?",
+        [num],
       );
       return res.render("invoices/edit", {
         invoice: invoices[0],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        errors: errors
+        errors: errors,
       });
     }
 
     // Update invoice
     const [result] = await db.execute(
-      "UPDATE invoices SET date = ?, customer_name = ? WHERE invoice_num = ?",
-      [date, customer_name.trim(), num]
+      "UPDATE invoices SET invoice_date = ?, customer_name = ? WHERE invoice_number = ?",
+      [date, customer_name.trim(), num],
     );
 
     if (result.affectedRows === 0) {
       return res.status(404).render("error", {
         message: "الفاتورة غير موجودة",
-        error: {}
+        error: {},
       });
     }
 
     res.redirect("/invoices?success=تم تحديث الفاتورة بنجاح");
   } catch (err) {
-    console.error("Update invoice error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في تحديث الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "invoice-update");
   }
 };
 
@@ -175,10 +243,10 @@ exports.deleteInvoice = async (req, res) => {
   try {
     const { num } = req.params;
 
-    // Delete invoice (cascade will delete sales details)
+    // Delete invoice (cascade will delete invoice details)
     const [result] = await db.execute(
-      "DELETE FROM invoices WHERE invoice_num = ?",
-      [num]
+      "DELETE FROM invoices WHERE invoice_number = ?",
+      [num],
     );
 
     if (result.affectedRows === 0) {
@@ -187,8 +255,11 @@ exports.deleteInvoice = async (req, res) => {
 
     res.redirect("/invoices?success=تم حذف الفاتورة بنجاح");
   } catch (err) {
-    console.error("Delete invoice error:", err);
-    res.redirect("/invoices?error=خطأ في حذف الفاتورة");
+    ErrorHandler.logError(err, "invoice-delete");
+    res.redirect(
+      "/invoices?error=" +
+        encodeURIComponent(ErrorHandler.getErrorMessage(err, "invoice-delete")),
+    );
   }
 };
 
@@ -197,27 +268,33 @@ exports.viewInvoice = async (req, res) => {
   try {
     const { num } = req.params;
 
-    // Get invoice header
-    const [invoiceData] = await db.execute(
-      "SELECT * FROM invoices WHERE invoice_num = ?",
-      [num]
+    // Check if invoice number already exists
+    const [existing] = await db.execute(
+      "SELECT id FROM invoices WHERE invoice_number = ?",
+      [num],
     );
 
-    if (!invoiceData || invoiceData.length === 0) {
+    if (!existing || existing.length === 0) {
       return res.status(404).render("error", {
         message: "الفاتورة غير موجودة",
-        error: {}
+        error: {},
       });
     }
 
+    // Get invoice info
+    const [invoiceData] = await db.execute(
+      "SELECT * FROM invoices WHERE invoice_number = ?",
+      [num],
+    );
+
     // Get invoice items
     const [itemsData] = await db.execute(
-      `SELECT sd.*, i.item_name 
-       FROM sales_details sd 
-       JOIN items i ON sd.item_code = i.item_code 
-       WHERE sd.invoice_num = ? 
-       ORDER BY sd.item_code`,
-      [num]
+      `SELECT it.item_code, it.item_name, ii.quantity, ii.unit_price, (ii.quantity * ii.unit_price) as total_price
+       FROM invoice_details ii 
+       JOIN items it ON ii.item_id = it.id 
+       WHERE ii.invoice_id = (SELECT id FROM invoices WHERE invoice_number = ?) 
+       ORDER BY it.item_code`,
+      [num],
     );
 
     const invoice = invoiceData[0];
@@ -226,20 +303,15 @@ exports.viewInvoice = async (req, res) => {
     // Calculate total
     const total = items.reduce(
       (sum, item) => sum + (parseFloat(item.total_price) || 0),
-      0
+      0,
     );
 
     res.render("invoices/view", {
       invoice: invoice,
       items: items,
       total: total,
-      currentDate: new Date().toLocaleDateString("ar-EG")
     });
   } catch (err) {
-    console.error("View invoice error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب تفاصيل الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "invoice-view");
   }
 };

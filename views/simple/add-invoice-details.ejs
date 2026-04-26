@@ -34,13 +34,13 @@
 
                         <form action="/data/add-invoice-details" method="POST">
                             <div class="mb-3">
-                                <label for="invoice_num" class="form-label">رقم الفاتورة *</label>
-                                <select class="form-select" id="invoice_num" name="invoice_num" required>
+                                <label for="invoice_id" class="form-label">الفاتورة (الرقم - العميل) *</label>
+                                <select class="form-select" id="invoice_id" name="invoice_id" required>
                                     <option value="">اختر الفاتورة...</option>
                                     <% invoices.forEach(function(invoice) { %>
-                                        <option value="<%= invoice.invoice_num %>" 
-                                                <%= (formData.invoice_num === invoice.invoice_num) ? 'selected' : '' %>>
-                                            <%= invoice.invoice_num %> - <%= invoice.customer_name %>
+                                        <option value="<%= invoice.id %>" 
+                                                <%= (formData.invoice_id == invoice.id) ? 'selected' : '' %>>
+                                            #<%= invoice.invoice_num %> - <%= invoice.customer_name %>
                                         </option>
                                     <% }); %>
                                 </select>

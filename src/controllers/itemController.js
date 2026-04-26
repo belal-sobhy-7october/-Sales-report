@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const ErrorHandler = require("../utils/errorHandler");
 
 /**
  * Items CRUD Controller
@@ -8,35 +9,33 @@ const db = require("../config/db");
 exports.getAllItems = async (req, res) => {
   try {
     const [items] = await db.execute(
-      "SELECT * FROM items ORDER BY item_code ASC"
+      "SELECT * FROM items ORDER BY item_code ASC",
     );
-    
+
     res.render("items/list", {
       items: items || [],
-      currentDate: new Date().toLocaleDateString("ar-EG")
+      success: req.query.success || null,
+      error: req.query.error || null,
     });
   } catch (err) {
-    console.error("Get items error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب قائمة الأصناف",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "items-get");
   }
 };
 
 // GET /items/add - Show add item form
 exports.showAddItemForm = (req, res) => {
   res.render("items/add", {
-    currentDate: new Date().toLocaleDateString("ar-EG"),
-    formData: {},
-    errors: []
+    formData: { date: new Date().toISOString().split("T")[0] },
+    success: req.query.success || null,
+    error: req.query.error || null,
+    errors: [],
   });
 };
 
 // POST /items/add - Add new item
 exports.addItem = async (req, res) => {
   try {
-    const { item_code, item_name } = req.body;
+    const { item_code, item_name, item_date } = req.body;
     const errors = [];
 
     // Validation
@@ -46,43 +45,44 @@ exports.addItem = async (req, res) => {
     if (!item_name || item_name.trim() === "") {
       errors.push("اسم الصنف مطلوب");
     }
+    if (!item_date || item_date.trim() === "") {
+      errors.push("التاريخ مطلوب");
+    }
 
     if (errors.length > 0) {
       return res.render("items/add", {
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        formData: { item_code, item_name },
-        errors: errors
+        formData: { item_code, item_name, item_date },
+        success: null,
+        error: null,
+        errors: errors,
       });
     }
 
     // Check if item code already exists
     const [existing] = await db.execute(
       "SELECT id FROM items WHERE item_code = ?",
-      [item_code.trim()]
+      [item_code.trim()],
     );
 
     if (existing && existing.length > 0) {
       errors.push("رمز الصنف موجود بالفعل");
       return res.render("items/add", {
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        formData: { item_code, item_name },
-        errors: errors
+        formData: { item_code, item_name, item_date },
+        success: null,
+        error: null,
+        errors: errors,
       });
     }
 
     // Insert item
     await db.execute(
-      "INSERT INTO items (item_code, item_name) VALUES (?, ?)",
-      [item_code.trim(), item_name.trim()]
+      "INSERT INTO items (item_code, item_name, created_at) VALUES (?, ?, ?)",
+      [item_code.trim(), item_name.trim(), item_date],
     );
 
     res.redirect("/items?success=تم إضافة الصنف بنجاح");
   } catch (err) {
-    console.error("Add item error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في إضافة الصنف",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "item-add");
   }
 };
 
@@ -93,27 +93,22 @@ exports.showEditItemForm = async (req, res) => {
 
     const [items] = await db.execute(
       "SELECT * FROM items WHERE item_code = ?",
-      [code]
+      [code],
     );
 
     if (!items || items.length === 0) {
       return res.status(404).render("error", {
         message: "الصنف غير موجود",
-        error: {}
+        error: {},
       });
     }
 
     res.render("items/edit", {
       item: items[0],
-      currentDate: new Date().toLocaleDateString("ar-EG"),
-      errors: []
+      errors: [],
     });
   } catch (err) {
-    console.error("Show edit item error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب بيانات الصنف",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "item-edit-form");
   }
 };
 
@@ -132,35 +127,30 @@ exports.updateItem = async (req, res) => {
     if (errors.length > 0) {
       const [items] = await db.execute(
         "SELECT * FROM items WHERE item_code = ?",
-        [code]
+        [code],
       );
       return res.render("items/edit", {
         item: items[0],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
-        errors: errors
+        errors: errors,
       });
     }
 
     // Update item
     const [result] = await db.execute(
       "UPDATE items SET item_name = ? WHERE item_code = ?",
-      [item_name.trim(), code]
+      [item_name.trim(), code],
     );
 
     if (result.affectedRows === 0) {
       return res.status(404).render("error", {
         message: "الصنف غير موجود",
-        error: {}
+        error: {},
       });
     }
 
     res.redirect("/items?success=تم تحديث الصنف بنجاح");
   } catch (err) {
-    console.error("Update item error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في تحديث الصنف",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "item-update");
   }
 };
 
@@ -169,21 +159,22 @@ exports.deleteItem = async (req, res) => {
   try {
     const { code } = req.params;
 
-    // Check if item is used in sales details
+    // Check if item is used in invoice details
     const [sales] = await db.execute(
-      "SELECT COUNT(*) as count FROM sales_details WHERE item_code = ?",
-      [code]
+      "SELECT COUNT(*) as count FROM invoice_details ii JOIN items it ON ii.item_id = it.id WHERE it.item_code = ?",
+      [code],
     );
 
     if (sales[0].count > 0) {
-      return res.redirect("/items?error=لا يمكن حذف الصنف لأنه مستخدم في فواتير");
+      return res.redirect(
+        "/items?error=لا يمكن حذف الصنف لأنه مستخدم في فواتير",
+      );
     }
 
     // Delete item
-    const [result] = await db.execute(
-      "DELETE FROM items WHERE item_code = ?",
-      [code]
-    );
+    const [result] = await db.execute("DELETE FROM items WHERE item_code = ?", [
+      code,
+    ]);
 
     if (result.affectedRows === 0) {
       return res.redirect("/items?error=الصنف غير موجود");
@@ -191,7 +182,10 @@ exports.deleteItem = async (req, res) => {
 
     res.redirect("/items?success=تم حذف الصنف بنجاح");
   } catch (err) {
-    console.error("Delete item error:", err);
-    res.redirect("/items?error=خطأ في حذف الصنف");
+    ErrorHandler.logError(err, "item-delete");
+    res.redirect(
+      "/items?error=" +
+        encodeURIComponent(ErrorHandler.getErrorMessage(err, "item-delete")),
+    );
   }
 };

@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const ErrorHandler = require("../utils/errorHandler");
 
 /**
  * Sales Details CRUD Controller
@@ -9,27 +10,22 @@ exports.showAddSalesForm = async (req, res) => {
   try {
     // Get all invoices for dropdown
     const [invoices] = await db.execute(
-      "SELECT invoice_num, customer_name FROM invoices ORDER BY invoice_num DESC"
+      "SELECT invoice_number as invoice_num, customer_name FROM invoices ORDER BY invoice_number DESC",
     );
 
     // Get all items for dropdown
     const [items] = await db.execute(
-      "SELECT item_code, item_name FROM items ORDER BY item_code ASC"
+      "SELECT item_code, item_name FROM items ORDER BY item_code ASC",
     );
 
     res.render("sales/add", {
       invoices: invoices || [],
       items: items || [],
-      currentDate: new Date().toLocaleDateString("ar-EG"),
       formData: {},
-      errors: []
+      errors: [],
     });
   } catch (err) {
-    console.error("Show add sales form error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب البيانات",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "sales-add-form");
   }
 };
 
@@ -56,116 +52,115 @@ exports.addSalesDetails = async (req, res) => {
     if (errors.length > 0) {
       // Get dropdown data again
       const [invoices] = await db.execute(
-        "SELECT invoice_num, customer_name FROM invoices ORDER BY invoice_num DESC"
+        "SELECT invoice_number as invoice_num, customer_name FROM invoices ORDER BY invoice_number DESC",
       );
       const [items] = await db.execute(
-        "SELECT item_code, item_name FROM items ORDER BY item_code ASC"
+        "SELECT item_code, item_name FROM items ORDER BY item_code ASC",
       );
 
       return res.render("sales/add", {
         invoices: invoices || [],
         items: items || [],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
         formData: { invoice_num, item_code, quantity, unit_price },
-        errors: errors
+        errors: errors,
       });
     }
 
     // Check if invoice exists
     const [invoiceCheck] = await db.execute(
-      "SELECT id FROM invoices WHERE invoice_num = ?",
-      [invoice_num.trim()]
+      "SELECT id FROM invoices WHERE invoice_number = ?",
+      [invoice_num.trim()],
     );
 
     if (!invoiceCheck || invoiceCheck.length === 0) {
       errors.push("رقم الفاتورة غير موجود");
       const [invoices] = await db.execute(
-        "SELECT invoice_num, customer_name FROM invoices ORDER BY invoice_num DESC"
+        "SELECT invoice_number as invoice_num, customer_name FROM invoices ORDER BY invoice_number DESC",
       );
       const [items] = await db.execute(
-        "SELECT item_code, item_name FROM items ORDER BY item_code ASC"
+        "SELECT item_code, item_name FROM items ORDER BY item_code ASC",
       );
 
       return res.render("sales/add", {
         invoices: invoices || [],
         items: items || [],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
         formData: { invoice_num, item_code, quantity, unit_price },
-        errors: errors
+        errors: errors,
       });
     }
 
     // Check if item exists
     const [itemCheck] = await db.execute(
       "SELECT id FROM items WHERE item_code = ?",
-      [item_code.trim()]
+      [item_code.trim()],
     );
 
     if (!itemCheck || itemCheck.length === 0) {
       errors.push("رمز الصنف غير موجود");
       const [invoices] = await db.execute(
-        "SELECT invoice_num, customer_name FROM invoices ORDER BY invoice_num DESC"
+        "SELECT invoice_number as invoice_num, customer_name FROM invoices ORDER BY invoice_number DESC",
       );
       const [items] = await db.execute(
-        "SELECT item_code, item_name FROM items ORDER BY item_code ASC"
+        "SELECT item_code, item_name FROM items ORDER BY item_code ASC",
       );
 
       return res.render("sales/add", {
         invoices: invoices || [],
         items: items || [],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
         formData: { invoice_num, item_code, quantity, unit_price },
-        errors: errors
+        errors: errors,
       });
     }
 
     // Check if this item already exists in this invoice
     const [existing] = await db.execute(
-      "SELECT id FROM sales_details WHERE invoice_num = ? AND item_code = ?",
-      [invoice_num.trim(), item_code.trim()]
+      "SELECT id FROM invoice_details ii JOIN items it ON ii.item_id = it.id WHERE ii.invoice_id = (SELECT id FROM invoices WHERE invoice_number = ?) AND it.item_code = ?",
+      [invoice_num.trim(), item_code.trim()],
     );
 
     if (existing && existing.length > 0) {
       errors.push("هذا الصنف موجود بالفعل في هذه الفاتورة");
       const [invoices] = await db.execute(
-        "SELECT invoice_num, customer_name FROM invoices ORDER BY invoice_num DESC"
+        "SELECT invoice_number as invoice_num, customer_name FROM invoices ORDER BY invoice_number DESC",
       );
       const [items] = await db.execute(
-        "SELECT item_code, item_name FROM items ORDER BY item_code ASC"
+        "SELECT item_code, item_name FROM items ORDER BY item_code ASC",
       );
 
       return res.render("sales/add", {
         invoices: invoices || [],
         items: items || [],
-        currentDate: new Date().toLocaleDateString("ar-EG"),
         formData: { invoice_num, item_code, quantity, unit_price },
-        errors: errors
+        errors: errors,
       });
     }
 
     // Insert sales details
     await db.execute(
-      "INSERT INTO sales_details (invoice_num, item_code, quantity, unit_price) VALUES (?, ?, ?, ?)",
-      [invoice_num.trim(), item_code.trim(), parseInt(quantity), parseFloat(unit_price)]
+      "INSERT INTO invoice_details (invoice_id, item_id, quantity, unit_price) VALUES (?, ?, ?, ?)",
+      [
+        invoiceCheck[0].id,
+        itemCheck[0].id,
+        parseInt(quantity),
+        parseFloat(unit_price),
+      ],
     );
 
     // Update invoice total
     await db.execute(
-      `UPDATE invoices i SET total_value = (
-        SELECT COALESCE(SUM(sd.total_price), 0) 
-        FROM sales_details sd 
-        WHERE sd.invoice_num = i.invoice_num
-      ) WHERE i.invoice_num = ?`,
-      [invoice_num.trim()]
+      `UPDATE invoices SET total_amount = (
+        SELECT COALESCE(SUM(ii.quantity * ii.unit_price), 0) 
+        FROM invoice_details ii 
+        WHERE ii.invoice_id = invoices.id
+      ) WHERE invoice_number = ?`,
+      [invoice_num.trim()],
     );
 
-    res.redirect(`/sales/invoice/${invoice_num.trim()}?success=تم إضافة الصنف للفاتورة بنجاح`);
+    res.redirect(
+      `/sales/invoice/${invoice_num.trim()}?success=تم إضافة الصنف للفاتورة بنجاح`,
+    );
   } catch (err) {
-    console.error("Add sales details error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في إضافة صنف للفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "sales-add");
   }
 };
 
@@ -176,25 +171,25 @@ exports.getInvoiceSalesDetails = async (req, res) => {
 
     // Get invoice info
     const [invoiceData] = await db.execute(
-      "SELECT * FROM invoices WHERE invoice_num = ?",
-      [num]
+      "SELECT * FROM invoices WHERE invoice_number = ?",
+      [num],
     );
 
     if (!invoiceData || invoiceData.length === 0) {
       return res.status(404).render("error", {
         message: "الفاتورة غير موجودة",
-        error: {}
+        error: {},
       });
     }
 
     // Get sales details
     const [salesData] = await db.execute(
-      `SELECT sd.*, i.item_name 
-       FROM sales_details sd 
-       JOIN items i ON sd.item_code = i.item_code 
-       WHERE sd.invoice_num = ? 
-       ORDER BY sd.item_code`,
-      [num]
+      `SELECT it.item_code, it.item_name, ii.quantity, ii.unit_price, (ii.quantity * ii.unit_price) as total_price
+       FROM invoice_details ii 
+       JOIN items it ON ii.item_id = it.id 
+       WHERE ii.invoice_id = (SELECT id FROM invoices WHERE invoice_number = ?) 
+       ORDER BY it.item_code`,
+      [num],
     );
 
     const invoice = invoiceData[0];
@@ -202,22 +197,17 @@ exports.getInvoiceSalesDetails = async (req, res) => {
 
     // Calculate total
     const total = items.reduce(
-      (sum, item) => sum + (parseFloat(item.total_price) || 0),
-      0
+      (sum, item) => sum + (parseFloat(item.quantity * item.unit_price) || 0),
+      0,
     );
 
     res.render("sales/invoice-details", {
       invoice: invoice,
       items: items,
       total: total,
-      currentDate: new Date().toLocaleDateString("ar-EG")
     });
   } catch (err) {
-    console.error("Get invoice sales details error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب تفاصيل الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "sales-details");
   }
 };
 
@@ -226,42 +216,52 @@ exports.deleteSalesDetail = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Get invoice_num before deletion
+    // Get invoice_number before deletion
     const [detailData] = await db.execute(
-      "SELECT invoice_num FROM sales_details WHERE id = ?",
-      [id]
+      `SELECT i.invoice_number 
+       FROM invoice_details id 
+       JOIN invoices i ON id.invoice_id = i.id 
+       WHERE id.id = ?`,
+      [id],
     );
 
     if (!detailData || detailData.length === 0) {
       return res.redirect("/sales?error=تفاصيل البيع غير موجودة");
     }
 
-    const invoice_num = detailData[0].invoice_num;
+    const invoice_number = detailData[0].invoice_number;
 
     // Delete sales detail
     const [result] = await db.execute(
-      "DELETE FROM sales_details WHERE id = ?",
-      [id]
+      "DELETE FROM invoice_details WHERE id = ?",
+      [id],
     );
 
     if (result.affectedRows === 0) {
-      return res.redirect(`/sales/invoice/${invoice_num}?error=تفاصيل البيع غير موجودة`);
+      return res.redirect(
+        `/sales/invoice/${invoice_num}?error=تفاصيل البيع غير موجودة`,
+      );
     }
 
     // Update invoice total
     await db.execute(
-      `UPDATE invoices i SET total_value = (
-        SELECT COALESCE(SUM(sd.total_price), 0) 
-        FROM sales_details sd 
-        WHERE sd.invoice_num = i.invoice_num
-      ) WHERE i.invoice_num = ?`,
-      [invoice_num]
+      `UPDATE invoices SET total_amount = (
+        SELECT COALESCE(SUM(ii.quantity * ii.unit_price), 0) 
+        FROM invoice_details ii 
+        WHERE ii.invoice_id = invoices.id
+      ) WHERE invoice_number = ?`,
+      [invoice_number],
     );
 
-    res.redirect(`/sales/invoice/${invoice_num}?success=تم حذف الصنف من الفاتورة بنجاح`);
+    res.redirect(
+      `/sales/invoice/${invoice_number}?success=تم حذف الصنف من الفاتورة بنجاح`,
+    );
   } catch (err) {
-    console.error("Delete sales detail error:", err);
-    res.redirect("/sales?error=خطأ في حذف الصنف من الفاتورة");
+    ErrorHandler.logError(err, "sales-delete");
+    res.redirect(
+      "/sales?error=" +
+        encodeURIComponent(ErrorHandler.getErrorMessage(err, "sales-delete")),
+    );
   }
 };
 
@@ -269,23 +269,18 @@ exports.deleteSalesDetail = async (req, res) => {
 exports.getAllSales = async (req, res) => {
   try {
     const [sales] = await db.execute(
-      `SELECT sd.*, i.item_name, inv.customer_name 
-       FROM sales_details sd 
-       JOIN items i ON sd.item_code = i.item_code 
-       JOIN invoices inv ON sd.invoice_num = inv.invoice_num 
-       ORDER BY sd.created_at DESC 
-       LIMIT 50`
+      `SELECT it.item_code, it.item_name, ii.quantity, ii.unit_price, (ii.quantity * ii.unit_price) as total_price, i.customer_name, i.invoice_number
+       FROM invoice_details ii 
+       JOIN items it ON ii.item_id = it.id 
+       JOIN invoices i ON ii.invoice_id = i.id 
+       ORDER BY i.invoice_date DESC 
+       LIMIT 50`,
     );
-    
+
     res.render("sales/list", {
       sales: sales || [],
-      currentDate: new Date().toLocaleDateString("ar-EG")
     });
   } catch (err) {
-    console.error("Get sales error:", err);
-    res.status(500).render("error", {
-      message: "خطأ في جلب قائمة المبيعات",
-      error: process.env.NODE_ENV === "development" ? err : {}
-    });
+    ErrorHandler.handleError(res, err, "sales-list");
   }
 };

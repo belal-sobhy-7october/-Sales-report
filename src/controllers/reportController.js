@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const ErrorHandler = require("../utils/errorHandler");
 
 /**
  * Validation function for date format
@@ -16,19 +17,43 @@ const isValidDate = (dateString) => {
  */
 exports.getSalesReportByPeriod = async (req, res, next) => {
   try {
-    const { from, to } = req.query;
+    const { from, to, customer_name, min_amount, max_amount } = req.query;
     let invoices = [];
     let totalValue = 0;
     let message = null;
 
-    // Show form on initial load
+    // Show last 5 sales reports by default on initial load
     if (!from || !to) {
+      const defaultQuery = `
+        SELECT i.invoice_number as invoice_num, DATE(i.invoice_date) as date, i.customer_name, i.total_amount as total_amount
+        FROM invoices i
+        ORDER BY i.invoice_date DESC, i.invoice_number DESC
+        LIMIT 5
+      `;
+
+      const [defaultRows] = await db.execute(defaultQuery);
+
+      // Calculate total for default results
+      let defaultTotalValue = 0;
+      if (defaultRows && defaultRows.length > 0) {
+        defaultTotalValue = defaultRows.reduce(
+          (sum, inv) => sum + (parseFloat(inv.total_amount) || 0),
+          0,
+        );
+      }
+
       return res.render("sales-period", {
-        invoices: [],
-        totalValue: 0,
-        filters: { from: "", to: "" },
-        message: null,
-        currentDate: new Date().toLocaleDateString("en-GB"),
+        invoices: defaultRows || [],
+        totalValue: defaultTotalValue,
+        filters: {
+          from: "",
+          to: "",
+          customer_name: "",
+          min_amount: "",
+          max_amount: "",
+        },
+        currentDate: new Date().toLocaleDateString("ar-EG"),
+        message: defaultRows.length === 0 ? "لا توجد فواتير حالياً" : null,
       });
     }
 
@@ -37,9 +62,9 @@ exports.getSalesReportByPeriod = async (req, res, next) => {
       return res.render("sales-period", {
         invoices: [],
         totalValue: 0,
-        filters: { from, to },
+        filters: { from, to, customer_name, min_amount, max_amount },
+        currentDate: new Date().toLocaleDateString("ar-EG"),
         message: "صيغة التاريخ غير صحيحة. يرجى استخدام صيغة YYYY-MM-DD",
-        currentDate: new Date().toLocaleDateString("en-GB"),
       });
     }
 
@@ -50,26 +75,43 @@ exports.getSalesReportByPeriod = async (req, res, next) => {
       return res.render("sales-period", {
         invoices: [],
         totalValue: 0,
-        filters: { from, to },
+        filters: { from, to, customer_name, min_amount, max_amount },
+        currentDate: new Date().toLocaleDateString("ar-EG"),
         message: "تاريخ البداية يجب أن يكون أقل من تاريخ النهاية",
-        currentDate: new Date().toLocaleDateString("en-GB"),
       });
     }
 
-    // Fetch invoices with ORDER BY for newest first
-    const [rows] = await db.execute(
-      `SELECT i.invoice_num, i.date, c.customer_name, i.total_value
-       FROM invoices i
-       LEFT JOIN customers c ON i.customer_id = c.id
-       WHERE DATE(i.date) BETWEEN ? AND ?
-       ORDER BY i.date DESC`,
-      [from, to],
-    );
+    // Dynamic SQL Query construction
+    let query = `
+      SELECT i.invoice_number as invoice_num, DATE(i.invoice_date) as date, i.customer_name, i.total_amount as total_amount
+      FROM invoices i
+      WHERE DATE(i.invoice_date) BETWEEN ? AND ?
+    `;
+    let params = [from, to];
+
+    if (customer_name && customer_name.trim() !== "") {
+      query += " AND i.customer_name LIKE ?";
+      params.push(`%${customer_name.trim()}%`);
+    }
+
+    if (min_amount && min_amount !== "") {
+      query += " AND i.total_amount >= ?";
+      params.push(parseFloat(min_amount));
+    }
+
+    if (max_amount && max_amount !== "") {
+      query += " AND i.total_amount <= ?";
+      params.push(parseFloat(max_amount));
+    }
+
+    query += " ORDER BY i.invoice_date DESC, i.invoice_number DESC";
+
+    const [rows] = await db.execute(query, params);
 
     // Calculate total
     if (rows && rows.length > 0) {
       totalValue = rows.reduce(
-        (sum, inv) => sum + (parseFloat(inv.total_value) || 0),
+        (sum, inv) => sum + (parseFloat(inv.total_amount) || 0),
         0,
       );
     }
@@ -77,16 +119,12 @@ exports.getSalesReportByPeriod = async (req, res, next) => {
     res.render("sales-period", {
       invoices: rows || [],
       totalValue: totalValue,
-      filters: { from, to },
+      filters: { from, to, customer_name, min_amount, max_amount },
+      currentDate: new Date().toLocaleDateString("ar-EG"),
       message: rows.length === 0 ? "لا توجد فواتير لهذه الفترة" : null,
-      currentDate: new Date().toLocaleDateString("en-GB"),
     });
   } catch (err) {
-    console.error("Sales Period Report Error:", err);
-    return res.status(500).render("error", {
-      message: "خطأ في جلب تقرير المبيعات بالفترة",
-      error: process.env.NODE_ENV === "development" ? err : {},
-    });
+    ErrorHandler.handleError(res, err, "report-sales-period");
   }
 };
 
@@ -101,11 +139,11 @@ exports.getItemsSummary = async (req, res, next) => {
         it.item_code,
         it.item_name,
         SUM(ii.quantity) AS total_qty,
-        SUM(ii.total_price) AS total_value
-      FROM invoice_items ii
+        SUM(ii.quantity * ii.unit_price) AS total_amount
+      FROM invoice_details ii
       JOIN items it ON ii.item_id = it.id
       GROUP BY it.item_code, it.item_name
-      ORDER BY total_value DESC
+      ORDER BY total_amount DESC
     `;
 
     const [rows] = await db.execute(query);
@@ -119,7 +157,7 @@ exports.getItemsSummary = async (req, res, next) => {
         0,
       );
       totalValue = rows.reduce(
-        (sum, item) => sum + (parseFloat(item.total_value) || 0),
+        (sum, item) => sum + (parseFloat(item.total_amount) || 0),
         0,
       );
     }
@@ -128,14 +166,10 @@ exports.getItemsSummary = async (req, res, next) => {
       items: rows || [],
       totalQty: totalQty,
       totalValue: totalValue,
-      currentDate: new Date().toLocaleDateString("en-GB"),
+      currentDate: new Date().toLocaleDateString("ar-EG"),
     });
   } catch (err) {
-    console.error("Items Summary Report Error:", err);
-    return res.status(500).render("error", {
-      message: "خطأ في جلب تقرير إجماليات الأصناف",
-      error: process.env.NODE_ENV === "development" ? err : {},
-    });
+    ErrorHandler.handleError(res, err, "report-items-summary");
   }
 };
 
@@ -157,10 +191,9 @@ exports.getInvoiceDetails = async (req, res, next) => {
 
     // Fetch invoice header
     const [invoiceData] = await db.execute(
-      `SELECT i.*, c.customer_name 
+      `SELECT i.invoice_number as invoice_num, i.invoice_date as date, i.customer_name, i.total_amount as total_amount
        FROM invoices i 
-       LEFT JOIN customers c ON i.customer_id = c.id 
-       WHERE i.invoice_num = ?`,
+       WHERE i.invoice_number = ?`,
       [id],
     );
 
@@ -175,10 +208,10 @@ exports.getInvoiceDetails = async (req, res, next) => {
 
     // Fetch invoice items
     const [itemsData] = await db.execute(
-      `SELECT it.item_code, it.item_name, ii.quantity, ii.unit_price, ii.total_price 
-       FROM invoice_items ii 
+      `SELECT it.item_code, it.item_name, ii.quantity, ii.unit_price, (ii.quantity * ii.unit_price) as total_price 
+       FROM invoice_details ii 
        JOIN items it ON ii.item_id = it.id 
-       WHERE ii.invoice_id = (SELECT id FROM invoices WHERE invoice_num = ?) 
+       WHERE ii.invoice_id = (SELECT id FROM invoices WHERE invoice_number = ?) 
        ORDER BY it.item_code`,
       [id],
     );
@@ -195,14 +228,10 @@ exports.getInvoiceDetails = async (req, res, next) => {
       invoice: invoiceHeader,
       items: items,
       grandTotal: grandTotal,
-      currentDate: new Date().toLocaleDateString("en-GB"),
+      currentDate: new Date().toLocaleDateString("ar-EG"),
       printDate: new Date().toLocaleString("ar-EG"),
     });
   } catch (err) {
-    console.error("Invoice Details Error:", err);
-    return res.status(500).render("error", {
-      message: "خطأ في جلب تفاصيل الفاتورة",
-      error: process.env.NODE_ENV === "development" ? err : {},
-    });
+    ErrorHandler.handleError(res, err, "report-invoice-details");
   }
 };

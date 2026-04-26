@@ -1,16 +1,7 @@
-<nav
-  class="navbar navbar-expand-lg navbar-dark"
-  style="
-    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  "
->
-  <div class="container-fluid px-4">
-    <a class="navbar-brand" href="/">
-      <i class="bi bi-graph-up-arrow" style="font-size: 24px"></i>
-      <span style="margin-right: 10px; font-weight: 700; font-size: 18px"
-        >نظام التقارير</span
-      >
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="/">
+      <i class="bi bi-speedometer2"></i>
     </a>
 
     <button
@@ -18,115 +9,47 @@
       type="button"
       data-bs-toggle="collapse"
       data-bs-target="#navbarNav"
-      aria-controls="navbarNav"
-      aria-expanded="false"
-      aria-label="Toggle navigation"
     >
       <span class="navbar-toggler-icon"></span>
     </button>
 
     <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
+      <ul class="navbar-nav me-auto">
         <li class="nav-item">
-          <a
-            class="nav-link <%= typeof currentPage !== 'undefined' && currentPage === 'home' ? 'active' : '' %>"
-            href="/"
-            style="transition: all 0.3s ease"
+          <a class="nav-link" href="/invoices/"
+            ><i class="bi bi-file-earmark-text me-1"></i> الفواتير</a
           >
-            <i class="bi bi-house-fill"></i> الرئيسية
-          </a>
         </li>
-
-        <!-- Data Entry Section -->
+        <li class="nav-item">
+          <a class="nav-link" href="/items/"
+            ><i class="bi bi-box-seam me-1"></i> الأصناف</a
+          >
+        </li>
         <li class="nav-item dropdown">
           <a
-            class="nav-link dropdown-toggle <%= typeof currentPage !== 'undefined' && ['add-item', 'add-invoice', 'add-invoice-details'].includes(currentPage) ? 'active' : '' %>"
+            class="nav-link dropdown-toggle"
             href="#"
-            id="dataEntryDropdown"
             role="button"
             data-bs-toggle="dropdown"
-            aria-expanded="false"
-            style="transition: all 0.3s ease"
           >
-            <i class="bi bi-plus-circle"></i> إدخال البيانات
+            <i class="bi bi-graph-up me-1"></i> التقارير
           </a>
-          <ul class="dropdown-menu" aria-labelledby="dataEntryDropdown">
+          <ul class="dropdown-menu">
             <li>
-              <a class="dropdown-item" href="/data/add-item">
-                <i class="bi bi-box"></i> إضافة صنف
-              </a>
+              <a class="dropdown-item" href="/reports/sales-period">المبيعات</a>
             </li>
             <li>
-              <a class="dropdown-item" href="/data/add-invoice">
-                <i class="bi bi-receipt"></i> إضافة فاتورة
-              </a>
-            </li>
-            <li>
-              <a class="dropdown-item" href="/data/add-invoice-details">
-                <i class="bi bi-cart-plus"></i> إضافة أصناف للفاتورة
-              </a>
-            </li>
-          </ul>
-        </li>
-
-        <!-- Reports Section -->
-        <li class="nav-item dropdown">
-          <a
-            class="nav-link dropdown-toggle <%= typeof currentPage !== 'undefined' && ['reports'].includes(currentPage) ? 'active' : '' %>"
-            href="#"
-            id="reportsDropdown"
-            role="button"
-            data-bs-toggle="dropdown"
-            aria-expanded="false"
-            style="transition: all 0.3s ease"
-          >
-            <i class="bi bi-file-earmark-bar-graph"></i> التقارير
-          </a>
-          <ul class="dropdown-menu" aria-labelledby="reportsDropdown">
-            <li>
-              <a class="dropdown-item" href="/reports/sales-period">
-                <i class="bi bi-calendar-range"></i> تقرير المبيعات بالفترة
-              </a>
-            </li>
-            <li>
-              <a class="dropdown-item" href="/reports/items-summary">
-                <i class="bi bi-bar-chart"></i> إجماليات الأصناف
-              </a>
+              <a class="dropdown-item" href="/reports/items-summary"
+                >ملخص الأصناف</a
+              >
             </li>
           </ul>
         </li>
       </ul>
+
+      <div class="navbar-text text-light d-none d-lg-block">
+        <i class="bi bi-calendar-event me-1"></i> <%= currentDate %>
+      </div>
     </div>
   </div>
 </nav>
-
-<style>
-  .navbar-nav .nav-link {
-    color: rgba(255, 255, 255, 0.8) !important;
-    margin: 0 5px;
-    font-weight: 500;
-  }
-
-  .navbar-nav .nav-link:hover {
-    color: white !important;
-    transform: translateY(-2px);
-  }
-
-  .navbar-nav .nav-link.active {
-    color: #3498db !important;
-    border-bottom: 3px solid #3498db;
-    padding-bottom: 8px;
-  }
-
-  .navbar-brand {
-    font-weight: 700;
-    color: white !important;
-    display: flex;
-    align-items: center;
-    transition: all 0.3s ease;
-  }
-
-  .navbar-brand:hover {
-    transform: scale(1.05);
-  }
-</style>

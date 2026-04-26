@@ -14,6 +14,12 @@ router.post("/add-item", simpleController.addItem);
 router.get("/add-invoice", simpleController.showAddInvoiceForm);
 router.post("/add-invoice", simpleController.addInvoice);
 
+// Customer Lookup API
+router.get("/customers/search", async (req, res) => {
+  const invoiceService = require("../../services/invoiceService");
+  const customers = await invoiceService.searchCustomers(req.query.q || "");
+  res.json(customers);
+});
 // Add Invoice Details
 router.get("/add-invoice-details", simpleController.showAddInvoiceDetailsForm);
 router.post("/add-invoice-details", simpleController.addInvoiceDetails);
@@ -21,7 +27,7 @@ router.post("/add-invoice-details", simpleController.addInvoiceDetails);
 // List Items (for completeness)
 router.get("/items", async (req, res) => {
   try {
-    const db = require("../config/db");
+    const db = require("../../config/db");
     const [items] = await db.execute(
       "SELECT * FROM items ORDER BY item_code ASC",
     );
@@ -43,9 +49,9 @@ router.get("/items", async (req, res) => {
 // List Invoices (for completeness)
 router.get("/invoices", async (req, res) => {
   try {
-    const db = require("../config/db");
+    const db = require("../../config/db");
     const [invoices] = await db.execute(
-      "SELECT * FROM invoices ORDER BY date DESC, invoice_num DESC",
+      "SELECT * FROM invoices ORDER BY invoice_date DESC, invoice_number DESC",
     );
 
     res.render("invoices/list", {
